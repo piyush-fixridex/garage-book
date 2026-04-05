@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Garage Customer Book</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;800&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f0e8; --card: #fff; --primary: #e63f2a; --primary-dark: #b52e1c;
+    --accent: #f5a623; --text: #1a1a1a; --muted: #777; --border: #e0d8cc;
+    --green: #27ae60; --shadow: 0 2px 12px rgba(0,0,0,0.10);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Baloo 2', 'Noto Sans Devanagari', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 80px; }
+
+  .topbar { background: var(--primary); color: #fff; padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 8px rgba(230,63,42,0.3); position: sticky; top: 0; z-index: 100; }
+  .topbar h1 { font-size: 1.2rem; font-weight: 800; }
+  .badge { font-size: 0.68rem; background: var(--accent); color: #fff; border-radius: 99px; padding: 2px 8px; font-weight: 600; margin-left: 7px; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: middle; }
+  .topbar-right { display: flex; gap: 7px; }
+  .btn-sm { padding: 5px 12px; border-radius: 8px; border: none; font-family: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+  .btn-outline { background: transparent; border: 1.5px solid rgba(255,255,255,0.7); color: #fff; }
+  .btn-white { background: #fff; color: var(--primary); }
+
+  .screen { display: none; padding: 16px 14px; max-width: 500px; margin: 0 auto; }
+  .screen.active { display: block; }
+
+  /* LOADING */
+  .loading-screen { position: fixed; inset: 0; background: var(--primary); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; color: #fff; }
+  .loading-screen .spin { width: 44px; height: 44px; border: 4px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 14px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-screen p { font-size: 1rem; font-weight: 600; }
+
+  /* AUTH */
+  .auth-hero { text-align: center; padding: 24px 0 14px; }
+  .auth-hero .icon { font-size: 3rem; }
+  .auth-hero h2 { font-size: 1.5rem; font-weight: 800; color: var(--primary); margin-top: 6px; }
+  .auth-hero p { color: var(--muted); font-size: 0.88rem; margin-top: 3px; }
+  .auth-card { background: var(--card); border-radius: 16px; padding: 20px 16px; margin: 10px 0; box-shadow: var(--shadow); }
+  .auth-card h3 { font-size: 0.98rem; font-weight: 700; margin-bottom: 13px; }
+  .field { margin-bottom: 11px; }
+  .field label { display: block; font-size: 0.75rem; font-weight: 700; color: var(--muted); margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .field input, .field textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 0.93rem; background: var(--bg); transition: border 0.15s; }
+  .field input:focus, .field textarea:focus { outline: none; border-color: var(--primary); }
+  .field textarea { resize: none; height: 66px; }
+  .btn-main { width: 100%; padding: 12px; border-radius: 11px; border: none; font-family: inherit; font-size: 0.97rem; font-weight: 700; cursor: pointer; margin-top: 2px; }
+  .btn-red { background: var(--primary); color: #fff; }
+  .btn-green { background: var(--green); color: #fff; }
+  .btn-gray { background: #eee; color: #555; }
+  .divider { text-align: center; color: var(--muted); font-size: 0.8rem; margin: 10px 0; }
+  .guest-box { background: #fff8ee; border: 1.5px dashed var(--accent); border-radius: 14px; padding: 14px; text-align: center; }
+  .guest-box p { font-size: 0.83rem; color: #8a6000; margin-bottom: 9px; }
+  .switch-link { text-align: center; font-size: 0.82rem; color: var(--muted); margin-top: 10px; }
+  .switch-link a { color: var(--primary); font-weight: 600; cursor: pointer; }
+  .err-msg { background: #ffe8e5; color: #c0392b; border-radius: 9px; padding: 9px 12px; font-size: 0.83rem; font-weight: 600; margin-bottom: 10px; display: none; }
+
+  /* STATS */
+  .stat-row { display: flex; gap: 8px; margin-bottom: 13px; }
+  .stat-box { flex: 1; background: var(--card); border-radius: 13px; padding: 10px 6px; text-align: center; box-shadow: var(--shadow); }
+  .stat-box .num { font-size: 1.4rem; font-weight: 800; color: var(--primary); line-height: 1; }
+  .stat-box .lbl { font-size: 0.65rem; color: var(--muted); margin-top: 2px; font-weight: 600; }
+  .stat-box.danger .num { color: #c0392b; }
+
+  /* SEARCH */
+  .search-wrap { position: relative; margin-bottom: 12px; }
+  .search-wrap input { width: 100%; padding: 11px 14px 11px 38px; border: 1.5px solid var(--border); border-radius: 12px; font-family: inherit; font-size: 0.95rem; background: var(--card); box-shadow: var(--shadow); }
+  .search-wrap input:focus { outline: none; border-color: var(--primary); }
+  .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 1rem; color: var(--muted); }
+  .section-title { font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 8px; }
+
+  /* CARDS */
+  .customer-list { display: flex; flex-direction: column; gap: 10px; }
+  .c-card { background: var(--card); border-radius: 14px; padding: 13px; box-shadow: var(--shadow); animation: fadeUp 0.2s ease; border-left: 4px solid transparent; cursor: pointer; }
+  .c-card.has-baki { border-left-color: #e63f2a; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+  .c-top { display: flex; align-items: flex-start; gap: 11px; }
+  .c-avatar { width: 40px; height: 40px; border-radius: 50%; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; font-weight: 800; flex-shrink: 0; }
+  .c-info { flex: 1; min-width: 0; }
+  .c-name { font-weight: 700; font-size: 0.97rem; }
+  .c-phone { font-size: 0.8rem; color: var(--muted); margin-top: 1px; }
+  .c-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .tag { font-size: 0.69rem; padding: 2px 8px; border-radius: 99px; font-weight: 600; }
+  .tag-gaadi { background: #e8f4ff; color: #1a6bb5; }
+  .tag-date { background: #f0f0f0; color: #555; }
+  .tag-new { background: #e6faf0; color: var(--green); }
+  .tag-old { background: #fff3e0; color: #c07000; }
+  .tag-baki { background: #ffe8e5; color: #c0392b; }
+  .c-actions { display: flex; gap: 4px; flex-shrink: 0; }
+  .icon-btn { background: none; border: none; font-size: 1rem; cursor: pointer; padding: 4px 5px; border-radius: 7px; }
+
+  /* EXTRA */
+  .c-extra { margin-top: 9px; padding-top: 9px; border-top: 1px solid #f0ebe3; display: none; }
+  .c-card.expanded .c-extra { display: block; }
+  .c-service { font-size: 0.82rem; color: #444; margin-bottom: 8px; background: #f9f6f1; border-radius: 8px; padding: 7px 10px; }
+  .baki-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; background: #fff5f4; border-radius: 10px; padding: 9px 12px; }
+  .baki-col { flex: 1; }
+  .baki-col .lbl { font-size: 0.7rem; color: var(--muted); font-weight: 600; }
+  .baki-col .val { font-size: 1rem; font-weight: 800; }
+  .val.red { color: #c0392b; }
+  .val.grn { color: var(--green); }
+  .paid-btn { padding: 7px 14px; border-radius: 9px; border: none; font-family: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; background: var(--green); color: #fff; white-space: nowrap; }
+  .bill-img { width: 100%; max-height: 200px; object-fit: cover; border-radius: 10px; cursor: pointer; border: 1px solid var(--border); margin-bottom: 8px; }
+  .share-row { display: flex; gap: 7px; }
+  .share-btn { flex: 1; padding: 9px 6px; border-radius: 9px; border: none; font-family: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .wa-btn { background: #25d366; color: #fff; }
+  .dl-btn { background: #eee; color: #333; }
+
+  /* UPLOAD */
+  .upload-area { border: 2px dashed var(--border); border-radius: 12px; padding: 15px; text-align: center; cursor: pointer; background: var(--bg); }
+  .upload-area input { display: none; }
+  .upload-preview { width: 100%; max-height: 150px; object-fit: cover; border-radius: 9px; margin-top: 8px; display: none; }
+
+  /* FAB */
+  .fab { position: fixed; bottom: 20px; right: 16px; width: 54px; height: 54px; border-radius: 50%; background: var(--primary); color: #fff; border: none; font-size: 1.7rem; cursor: pointer; box-shadow: 0 4px 18px rgba(230,63,42,0.45); display: none; align-items: center; justify-content: center; z-index: 200; }
+
+  /* MODAL */
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 300; align-items: flex-end; justify-content: center; }
+  .overlay.open { display: flex; }
+  .modal { background: var(--card); border-radius: 22px 22px 0 0; padding: 20px 16px 36px; width: 100%; max-width: 500px; animation: slideUp 0.22s ease; max-height: 92vh; overflow-y: auto; }
+  @keyframes slideUp { from{transform:translateY(50px);opacity:0} to{transform:translateY(0);opacity:1} }
+  .modal-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .modal-close { background: #eee; border: none; border-radius: 50%; width: 28px; height: 28px; font-size: 0.95rem; cursor: pointer; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 85px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 8px 18px; border-radius: 99px; font-size: 0.84rem; font-weight: 600; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 999; white-space: nowrap; max-width: 92vw; text-align: center; }
+  .toast.show { opacity: 1; }
+
+  .info-note { font-size: 0.76rem; color: var(--muted); background: #f0f0f0; border-radius: 8px; padding: 7px 10px; margin-bottom: 12px; }
+
+  .lightbox { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 9998; align-items: center; justify-content: center; }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 96vw; max-height: 88vh; border-radius: 10px; }
+  .lb-close { position: absolute; top: 14px; right: 14px; background: #fff; border: none; border-radius: 50%; width: 34px; height: 34px; font-size: 1.1rem; cursor: pointer; }
+
+  .syncing { font-size: 0.75rem; color: var(--muted); text-align: center; padding: 8px; }
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div class="loading-screen" id="loadingScreen">
+  <div class="spin"></div>
+  <p>Load ho raha hai...</p>
+</div>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div style="display:flex;align-items:center;min-width:0;">
+    <span>🔧</span>
+    <h1 style="margin-left:7px;">Garage Book</h1>
+    <span class="badge" id="modeLabel">...</span>
+  </div>
+  <div class="topbar-right">
+    <button class="btn-sm btn-outline" id="logoutBtn" onclick="doLogout()" style="display:none;">Logout</button>
+    <button class="btn-sm btn-white" id="loginSwitchBtn" onclick="showScreen('auth')" style="display:none;">Login</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLB()">
+  <button class="lb-close">✕</button>
+  <img id="lbImg" src="" alt="Bill">
+</div>
+
+<!-- AUTH -->
+<div class="screen" id="screen-auth">
+  <div class="auth-hero">
+    <div class="icon">🔧</div>
+    <h2>Garage Customer Book</h2>
+    <p>Customers, baki aur bill — sab ek jagah</p>
+  </div>
+
+  <div class="auth-card" id="loginForm">
+    <h3>🔑 Login karo</h3>
+    <div class="err-msg" id="loginErr"></div>
+    <div class="field"><label>Email</label><input type="email" id="loginEmail" placeholder="aapka@email.com"></div>
+    <div class="field"><label>Password</label><input type="password" id="loginPass" placeholder="••••••"></div>
+    <button class="btn-main btn-red" onclick="doLogin()" id="loginBtn">Login</button>
+    <div class="switch-link">Naya account? <a onclick="toggleAuth()">Register karo</a></div>
+  </div>
+
+  <div class="auth-card" id="registerForm" style="display:none;">
+    <h3>📝 Naya Account Banao</h3>
+    <div class="err-msg" id="regErr"></div>
+    <div class="field"><label>Tumhara Naam</label><input type="text" id="regName" placeholder="Jaise: Piyush Sharma"></div>
+    <div class="field"><label>Shop/Garage Naam</label><input type="text" id="regShop" placeholder="Jaise: Sharma Auto Works"></div>
+    <div class="field"><label>Email</label><input type="email" id="regEmail" placeholder="aapka@email.com"></div>
+    <div class="field"><label>Password (min 6)</label><input type="password" id="regPass" placeholder="••••••"></div>
+    <button class="btn-main btn-green" onclick="doRegister()" id="regBtn">Account Banao</button>
+    <div class="switch-link">Account hai? <a onclick="toggleAuth()">Login karo</a></div>
+  </div>
+
+  <div class="divider">— ya —</div>
+  <div class="guest-box">
+    <p>⚡ Bina account ke bhi use karo!<br><small>Data sirf is device pe rahega</small></p>
+    <button class="btn-main btn-gray" onclick="guestMode()">Guest ke taur pe use karo</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="screen" id="screen-app">
+  <div class="info-note" id="guestNote" style="display:none;">⚠️ Guest mode — data sirf is device pe hai. Login karo cloud save ke liye.</div>
+  <div class="stat-row">
+    <div class="stat-box"><div class="num" id="sTot">0</div><div class="lbl">Total</div></div>
+    <div class="stat-box"><div class="num" id="sNew">0</div><div class="lbl">Aaj Naye</div></div>
+    <div class="stat-box danger"><div class="num" id="sBaki">0</div><div class="lbl">Baki Wale</div></div>
+    <div class="stat-box danger"><div class="num" id="sBakiAmt">₹0</div><div class="lbl">Total Baki</div></div>
+  </div>
+  <div class="search-wrap">
+    <span class="search-icon">🔍</span>
+    <input type="text" id="searchInput" placeholder="Naam, phone ya gaadi no..." oninput="renderList()">
+  </div>
+  <div class="section-title">Customer List</div>
+  <div class="customer-list" id="customerList">
+    <div class="syncing">☁️ Data load ho raha hai...</div>
+  </div>
+</div>
+
+<button class="fab" id="fab" onclick="openModal()">+</button>
+
+<!-- ADD MODAL -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="modal-title">➕ Customer Add Karo <button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div class="row2">
+      <div class="field"><label>Naam *</label><input type="text" id="fName" placeholder="Ramesh Kumar"></div>
+      <div class="field"><label>Phone *</label><input type="tel" id="fPhone" placeholder="98xxxxxxxx"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Gaadi No.</label><input type="text" id="fGaadi" placeholder="JH05AB1234" style="text-transform:uppercase"></div>
+      <div class="field"><label>Date</label><input type="date" id="fDate"></div>
+    </div>
+    <div class="field"><label>Kaam / Service Detail</label><textarea id="fService" placeholder="Jaise: Oil change, brake repair, tyre puncture..."></textarea></div>
+    <div class="row2">
+      <div class="field"><label>Kul Bill (₹)</label><input type="number" id="fBill" placeholder="0" min="0"></div>
+      <div class="field"><label>Baki Amount (₹)</label><input type="number" id="fBaki" placeholder="0" min="0"></div>
+    </div>
+    <div class="field">
+      <label>Bill Photo (optional)</label>
+      <div class="upload-area" onclick="document.getElementById('fPhoto').click()">
+        <div id="uploadHint">📷 Camera ya Gallery se photo add karo</div>
+        <input type="file" id="fPhoto" accept="image/*" capture="environment" onchange="previewPhoto(this)">
+        <img id="photoPreview" class="upload-preview" alt="preview">
+      </div>
+    </div>
+    <button class="btn-main btn-red" onclick="addCustomer()" id="saveBtn" style="margin-top:4px;">💾 Save Karo</button>
+  </div>
+</div>
+
+<!-- FIREBASE SDK -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where, orderBy, onSnapshot, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+// ✅ FIREBASE CONFIG
+const firebaseConfig = {
+  apiKey: "AIzaSyB292dfcTT1yB7TWoFZwULyN1CnECqiDAo",
+  authDomain: "garage-book-c5136.firebaseapp.com",
+  projectId: "garage-book-c5136",
+  storageBucket: "garage-book-c5136.firebasestorage.app",
+  messagingSenderId: "320965993925",
+  appId: "1:320965993925:web:432b196ec0a5019b0a0736",
+  measurementId: "G-9J1CD51325"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let currentUser = null;
+let customers = [];
+let billData = null;
+let unsubscribe = null;
+let isGuest = false;
+
+// ---- GUEST localStorage ----
+const guestKey = 'gcb_guest';
+function guestLoad() { const r = localStorage.getItem(guestKey); customers = r ? JSON.parse(r) : []; }
+function guestSave() { localStorage.setItem(guestKey, JSON.stringify(customers)); }
+
+// ---- AUTH STATE ----
+onAuthStateChanged(auth, async user => {
+  document.getElementById('loadingScreen').style.display = 'none';
+  if (user) {
+    currentUser = user;
+    isGuest = false;
+    // Get shop name from Firestore
+    const uDoc = await getDoc(doc(db, 'users', user.uid));
+    const shop = uDoc.exists() ? uDoc.data().shop : (user.displayName || user.email);
+    document.getElementById('modeLabel').textContent = shop;
+    document.getElementById('logoutBtn').style.display = '';
+    document.getElementById('loginSwitchBtn').style.display = 'none';
+    document.getElementById('fab').style.display = 'flex';
+    document.getElementById('guestNote').style.display = 'none';
+    setToday();
+    listenCustomers();
+    showScreen('app');
+  } else {
+    currentUser = null;
+    if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+    // Check if guest
+    const g = localStorage.getItem('gcb_is_guest');
+    if (g === '1') {
+      enterGuest();
+    } else {
+      document.getElementById('modeLabel').textContent = '';
+      document.getElementById('loginSwitchBtn').style.display = '';
+      document.getElementById('logoutBtn').style.display = 'none';
+      document.getElementById('fab').style.display = 'none';
+      showScreen('auth');
+    }
+  }
+});
+
+// ---- REALTIME LISTENER ----
+function listenCustomers() {
+  if (unsubscribe) unsubscribe();
+  const q = query(collection(db, 'customers'), where('uid', '==', currentUser.uid), orderBy('createdAt', 'desc'));
+  unsubscribe = onSnapshot(q, snap => {
+    customers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderList();
+  }, err => {
+    // Index not ready yet, fallback to simple query
+    const q2 = query(collection(db, 'customers'), where('uid', '==', currentUser.uid));
+    unsubscribe = onSnapshot(q2, snap => {
+      customers = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+      renderList();
+    });
+  });
+}
+
+// ---- AUTH FUNCTIONS ----
+window.toggleAuth = () => {
+  const l = document.getElementById('loginForm'), r = document.getElementById('registerForm');
+  l.style.display = l.style.display === 'none' ? '' : 'none';
+  r.style.display = r.style.display === 'none' ? '' : 'none';
+  document.getElementById('loginErr').style.display = 'none';
+  document.getElementById('regErr').style.display = 'none';
+};
+
+window.doLogin = async () => {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass = document.getElementById('loginPass').value;
+  const errEl = document.getElementById('loginErr');
+  errEl.style.display = 'none';
+  if (!email || !pass) { showErr(errEl, 'Email aur password bharo'); return; }
+  const btn = document.getElementById('loginBtn');
+  btn.textContent = 'Login ho raha hai...'; btn.disabled = true;
+  try {
+    localStorage.removeItem('gcb_is_guest');
+    await signInWithEmailAndPassword(auth, email, pass);
+  } catch(e) {
+    btn.textContent = 'Login'; btn.disabled = false;
+    const msgs = { 'auth/user-not-found': 'Account nahi mila. Register karo.', 'auth/wrong-password': 'Password galat hai!', 'auth/invalid-email': 'Email sahi nahi hai.', 'auth/too-many-requests': 'Zyada attempts. Thodi der baad try karo.' };
+    showErr(errEl, msgs[e.code] || 'Login fail hua: ' + e.message);
+  }
+};
+
+window.doRegister = async () => {
+  const name = document.getElementById('regName').value.trim();
+  const shop = document.getElementById('regShop').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const pass = document.getElementById('regPass').value;
+  const errEl = document.getElementById('regErr');
+  errEl.style.display = 'none';
+  if (!name || !email || !pass) { showErr(errEl, 'Sab fields bharo'); return; }
+  if (pass.length < 6) { showErr(errEl, 'Password 6+ characters ka hona chahiye'); return; }
+  const btn = document.getElementById('regBtn');
+  btn.textContent = 'Ban raha hai...'; btn.disabled = true;
+  try {
+    localStorage.removeItem('gcb_is_guest');
+    const cred = await createUserWithEmailAndPassword(auth, email, pass);
+    await updateProfile(cred.user, { displayName: name });
+    // Save shop name in Firestore
+    await setDoc(doc(db, 'users', cred.user.uid), { name, shop: shop || name + ' Garage', email, createdAt: Date.now() });
+    toast('Account ban gaya! Welcome ' + name + ' 🎉');
+  } catch(e) {
+    btn.textContent = 'Account Banao'; btn.disabled = false;
+    const msgs = { 'auth/email-already-in-use': 'Yeh email already registered hai!', 'auth/invalid-email': 'Email sahi nahi hai.', 'auth/weak-password': 'Password zyada weak hai.' };
+    showErr(errEl, msgs[e.code] || 'Registration fail: ' + e.message);
+  }
+};
+
+window.guestMode = () => {
+  localStorage.setItem('gcb_is_guest', '1');
+  enterGuest();
+};
+
+function enterGuest() {
+  isGuest = true; currentUser = null;
+  guestLoad();
+  document.getElementById('modeLabel').textContent = 'Guest';
+  document.getElementById('loginSwitchBtn').style.display = '';
+  document.getElementById('logoutBtn').style.display = 'none';
+  document.getElementById('fab').style.display = 'flex';
+  document.getElementById('guestNote').style.display = '';
+  setToday(); renderList(); showScreen('app');
+}
+
+window.doLogout = async () => {
+  if (isGuest) {
+    localStorage.removeItem('gcb_is_guest');
+    isGuest = false; customers = [];
+    document.getElementById('fab').style.display = 'none';
+    showScreen('auth');
+    return;
+  }
+  await signOut(auth);
+};
+
+// ---- CUSTOMER FUNCTIONS ----
+window.addCustomer = async () => {
+  const name = document.getElementById('fName').value.trim();
+  const phone = document.getElementById('fPhone').value.trim();
+  const gaadi = document.getElementById('fGaadi').value.trim().toUpperCase();
+  const date = document.getElementById('fDate').value;
+  const service = document.getElementById('fService').value.trim();
+  const bill = parseFloat(document.getElementById('fBill').value) || 0;
+  const baki = parseFloat(document.getElementById('fBaki').value) || 0;
+  if (!name || !phone) return toast('Naam aur Phone zaroori hai!');
+  if (baki > bill && bill > 0) return toast('Baki bill se zyada nahi ho sakta!');
+
+  const existing = customers.find(c => c.phone === phone || (gaadi && c.gaadi && c.gaadi === gaadi));
+  const btn = document.getElementById('saveBtn');
+  btn.textContent = 'Save ho raha hai...'; btn.disabled = true;
+
+  const data = { name, phone, gaadi, date, service, bill, baki, billPhoto: billData || null, isNew: !existing, createdAt: Date.now() };
+
+  try {
+    if (isGuest) {
+      data.id = Date.now().toString();
+      customers.unshift(data);
+      guestSave();
+    } else {
+      data.uid = currentUser.uid;
+      await addDoc(collection(db, 'customers'), data);
+    }
+    toast(existing ? '⚠️ Purana customer! Pehle aaya tha.' : (baki > 0 ? '✅ Add hua — ₹' + baki + ' baki!' : '✅ Naya customer add ho gaya!'));
+    closeModal();
+    if (isGuest) renderList();
+  } catch(e) {
+    toast('❌ Save nahi hua: ' + e.message);
+  }
+  btn.textContent = '💾 Save Karo'; btn.disabled = false;
+};
+
+window.markPaid = async (id) => {
+  const c = customers.find(x => x.id === id); if (!c) return;
+  try {
+    if (isGuest) { c.baki = 0; guestSave(); renderList(); }
+    else { await updateDoc(doc(db, 'customers', id), { baki: 0 }); }
+    toast('✅ ' + c.name + ' ka baki clear!');
+  } catch(e) { toast('Error: ' + e.message); }
+};
+
+window.delCustomer = async (id) => {
+  if (!confirm('Delete karna chahte ho?')) return;
+  try {
+    if (isGuest) { customers = customers.filter(c => c.id !== id); guestSave(); renderList(); }
+    else { await deleteDoc(doc(db, 'customers', id)); }
+    toast('Deleted');
+  } catch(e) { toast('Error: ' + e.message); }
+};
+
+// ---- UI ----
+window.showScreen = n => {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + n).classList.add('active');
+};
+
+function setToday() { document.getElementById('fDate').value = new Date().toISOString().split('T')[0]; }
+
+window.openModal = () => {
+  billData = null;
+  document.getElementById('photoPreview').style.display = 'none';
+  document.getElementById('uploadHint').style.display = '';
+  document.getElementById('overlay').classList.add('open');
+};
+
+window.closeModal = () => {
+  document.getElementById('overlay').classList.remove('open');
+  ['fName','fPhone','fGaadi','fService','fBill','fBaki'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('fPhoto').value = '';
+  document.getElementById('photoPreview').style.display = 'none';
+  document.getElementById('uploadHint').style.display = '';
+  billData = null; setToday();
+};
+
+window.previewPhoto = input => {
+  const file = input.files[0]; if (!file) return;
+  // Compress image before storing
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const max = 800;
+      let w = img.width, h = img.height;
+      if (w > max) { h = h * max / w; w = max; }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      billData = canvas.toDataURL('image/jpeg', 0.7);
+      const prev = document.getElementById('photoPreview');
+      prev.src = billData; prev.style.display = 'block';
+      document.getElementById('uploadHint').style.display = 'none';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+};
+
+window.toggleExpand = id => document.getElementById('cc_' + id)?.classList.toggle('expanded');
+
+window.shareWA = id => {
+  const c = customers.find(x => x.id === id); if (!c) return;
+  const shop = document.getElementById('modeLabel').textContent;
+  let msg = `🔧 *${shop} - Bill*\n\n👤 ${c.name}\n📞 ${c.phone}\n`;
+  if (c.gaadi) msg += `🚗 ${c.gaadi}\n`;
+  if (c.date) msg += `📅 ${fmtDate(c.date)}\n`;
+  if (c.service) msg += `🔩 Kaam: ${c.service}\n`;
+  if (c.bill) msg += `💰 Bill: ₹${c.bill}\n`;
+  msg += c.baki > 0 ? `⚠️ Baki: ₹${c.baki}` : `✅ Payment: Complete`;
+  const ph = c.phone.replace(/\D/g,'');
+  window.open('https://wa.me/91' + ph + '?text=' + encodeURIComponent(msg), '_blank');
+};
+
+window.dlBill = id => {
+  const c = customers.find(x => x.id === id);
+  if (!c?.billPhoto) return toast('Koi bill photo nahi hai');
+  const a = document.createElement('a');
+  a.href = c.billPhoto; a.download = 'bill_' + c.name.replace(/\s/g,'_') + '.jpg'; a.click();
+};
+
+window.openLB = src => { document.getElementById('lbImg').src = src; document.getElementById('lightbox').classList.add('open'); };
+window.closeLB = () => document.getElementById('lightbox').classList.remove('open');
+
+function renderList() {
+  const q = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
+  let list = q ? customers.filter(c =>
+    c.name?.toLowerCase().includes(q) || c.phone?.includes(q) ||
+    (c.gaadi?.toLowerCase().includes(q)) || (c.service?.toLowerCase().includes(q))
+  ) : customers;
+
+  const today = new Date().toISOString().split('T')[0];
+  const bakiOnes = customers.filter(c => c.baki > 0);
+  const totBaki = bakiOnes.reduce((s,c) => s + (c.baki||0), 0);
+  document.getElementById('sTot').textContent = customers.length;
+  document.getElementById('sNew').textContent = customers.filter(c => c.date === today && c.isNew).length;
+  document.getElementById('sBaki').textContent = bakiOnes.length;
+  document.getElementById('sBakiAmt').textContent = '₹' + (totBaki >= 1000 ? (totBaki/1000).toFixed(1)+'k' : totBaki);
+
+  const el = document.getElementById('customerList');
+  if (!list.length) {
+    el.innerHTML = '<div style="text-align:center;padding:36px 20px;color:var(--muted)"><div style="font-size:2.2rem">📋</div><div>Koi customer nahi mila</div></div>';
+    return;
+  }
+
+  const colors = ['#e63f2a','#2e86de','#27ae60','#8e44ad','#d35400','#16a085','#c0392b','#2980b9'];
+  el.innerHTML = list.map(c => {
+    const col = colors[(c.name?.charCodeAt(0)||65) % colors.length];
+    const hasBaki = c.baki > 0;
+    const tags = [
+      c.isNew ? '<span class="tag tag-new">✨ Naya</span>' : '<span class="tag tag-old">🔄 Purana</span>',
+      c.gaadi ? `<span class="tag tag-gaadi">🚗 ${c.gaadi}</span>` : '',
+      c.date ? `<span class="tag tag-date">📅 ${fmtDate(c.date)}</span>` : '',
+      hasBaki ? `<span class="tag tag-baki">⚠️ ₹${c.baki} Baki</span>` : ''
+    ].join('');
+
+    const billRows = (c.bill || hasBaki) ? `
+      <div class="baki-row">
+        ${c.bill ? `<div class="baki-col"><div class="lbl">Kul Bill</div><div class="val">₹${c.bill}</div></div>` : ''}
+        ${hasBaki
+          ? `<div class="baki-col"><div class="lbl">Baki</div><div class="val red">₹${c.baki}</div></div>
+             <button class="paid-btn" onclick="event.stopPropagation();markPaid('${c.id}')">✅ Paid</button>`
+          : (c.bill ? '<div class="val grn" style="align-self:center">✅ Clear</div>' : '')}
+      </div>` : '';
+
+    const photoRow = c.billPhoto ? `<img src="${c.billPhoto}" class="bill-img" onclick="event.stopPropagation();openLB('${c.billPhoto}')" alt="Bill">` : '';
+
+    const shareRow = `<div class="share-row">
+      <button class="share-btn wa-btn" onclick="event.stopPropagation();shareWA('${c.id}')">📲 WhatsApp</button>
+      ${c.billPhoto ? `<button class="share-btn dl-btn" onclick="event.stopPropagation();dlBill('${c.id}')">⬇️ Download</button>` : ''}
+    </div>`;
+
+    return `
+      <div class="c-card ${hasBaki ? 'has-baki' : ''}" id="cc_${c.id}" onclick="toggleExpand('${c.id}')">
+        <div class="c-top">
+          <div class="c-avatar" style="background:${col}">${(c.name?.[0]||'?').toUpperCase()}</div>
+          <div class="c-info">
+            <div class="c-name">${c.name}</div>
+            <div class="c-phone">📞 ${c.phone}</div>
+            <div class="c-tags">${tags}</div>
+          </div>
+          <div class="c-actions">
+            <button class="icon-btn" onclick="event.stopPropagation();delCustomer('${c.id}')">🗑</button>
+          </div>
+        </div>
+        <div class="c-extra">
+          ${c.service ? `<div class="c-service">🔩 <b>Kaam:</b> ${c.service}</div>` : ''}
+          ${billRows}${photoRow}${shareRow}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function fmtDate(d) {
+  if (!d) return '';
+  const [y,m,day] = d.split('-');
+  return `${day} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m-1]}`;
+}
+
+function showErr(el, msg) { el.textContent = msg; el.style.display = 'block'; }
+
+window.toast = function(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+};
+
+function toast(msg) { window.toast(msg); }
+
+</script>
+</body>
+</html>
